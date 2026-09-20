@@ -1,2 +1,24 @@
 # Local Claude Code tooling (preview server config, etc.)
 .claude/
+
+# ---- Binary documents: ignored by default ----
+# These are either (a) copies of documents filed and backed up outside the repo,
+# or (b) artifacts a tracked script regenerates. Git tracks the source, not the
+# artifact. Every exception below is deliberate and states its reason.
+# Files already tracked are UNAFFECTED - this governs new files only.
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.xlsm
+*.ppt
+*.pptx
+
+# EXCEPTION - vendored replication packages: published code and docs from other
+# authors, pinned to the version we actually read (reference-materials.md).
+!docs/replication-code/**
+
+# EXCEPTION - vendor data dictionaries and codebooks the SAS/Stata code is
+# written against; small, and needed on every machine (reference-materials.md).
+!docs/data-dictionaries/**
