@@ -1,6 +1,9 @@
 # Local Claude Code tooling (preview server config, etc.)
 .claude/
 
+# Python bytecode cache, regenerated whenever brk/tests/reference.py is imported or run
+__pycache__/
+
 # ---- Binary documents: ignored by default ----
 # These are either (a) copies of documents filed and backed up outside the repo,
 # or (b) artifacts a tracked script regenerates. Git tracks the source, not the

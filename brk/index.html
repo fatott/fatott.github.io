@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fat Ott's Berkshire Valuator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=MedievalSharp&display=swap');
+
+  :root {
+    --ink: #1a3a3a;
+    --ash: #8a9a9a;
+    --ember: #ff7a1e;
+    --text: #d4d8d8;
+    --panel: rgba(26, 58, 58, .26);
+    --line: rgba(138, 154, 154, .2);
+    --good: #66bb6a;
+    --bad: #ef5350;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #000; color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 1.2rem clamp(.8rem, 3vw, 2rem) 3rem;
+  }
+  a { color: var(--ember); }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .home { font-size: .82rem; color: var(--ash); text-decoration: none; }
+  h1 { font-family: 'MedievalSharp', cursive; color: var(--ember); font-weight: normal;
+       font-size: clamp(1.7rem, 4.5vw, 2.6rem); margin: .4rem 0 .2rem; letter-spacing: .02em; }
+  h2 { font-family: 'MedievalSharp', cursive; color: #e6e6e6; font-weight: normal;
+       font-size: 1.15rem; margin-bottom: .6rem; letter-spacing: .02em; }
+  .sub { color: var(--ash); font-size: .9rem; max-width: 46rem; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .pickers { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; margin: 1.2rem 0 .4rem; }
+  .pickers label { display: flex; flex-direction: column; gap: .25rem; font-size: .78rem; color: var(--ash); }
+  select, input[type=text] {
+    background: #0b1212; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    font: inherit; padding: .42rem .55rem;
+  }
+  select { min-width: 15rem; }
+  select:focus, input:focus { outline: 2px solid var(--ember); outline-offset: 1px; }
+  .set-note { color: var(--ash); font-size: .82rem; max-width: 46rem; min-height: 2.6em; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1.2rem; margin-top: .8rem; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+
+  .fields { display: grid; grid-template-columns: 1fr; gap: .7rem; }
+  .field label { display: block; font-size: .8rem; color: #c6cccc; margin-bottom: .2rem; }
+  .field input { width: 100%; font-family: ui-monospace, Consolas, monospace; }
+  .field .echo { font-size: .74rem; color: var(--ash); margin-top: .18rem; min-height: 1.1em; }
+  .field.error input { border-color: var(--bad); }
+  .field.error .echo { color: var(--bad); }
+  .pool-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .group-label { font-size: .74rem; color: var(--ash); text-transform: uppercase; letter-spacing: .06em; margin-top: .3rem; }
+
+  .headline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+  .stat .k { font-size: .74rem; color: var(--ash); }
+  .stat .v { font-size: 1.45rem; color: #f0f0f0; }
+  .stat .v.small { font-size: 1.05rem; }
+  .stat .v.good { color: var(--good); }
+  .stat .v.bad { color: var(--bad); }
+  .stat .s { font-size: .76rem; color: var(--ash); }
+  .reasons { color: var(--bad); font-size: .82rem; margin-bottom: .8rem; }
+
+  .meter { margin: .4rem 0 1.2rem; }
+  .meter .bar { position: relative; height: 14px; border-radius: 7px; background: rgba(138,154,154,.12); margin: 1.4rem 0 1.5rem; }
+  .meter .span { position: absolute; top: 0; bottom: 0; border-radius: 7px;
+                 background: linear-gradient(90deg, rgba(102,187,106,.55), rgba(255,122,30,.35), rgba(239,83,80,.55)); }
+  .meter .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #e6e6e6; }
+  .meter .mark span, .meter .ptr span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: .72rem; }
+  .meter .mark span { top: 22px; color: #cfd4d4; }
+  .meter .ptr { position: absolute; top: -9px; width: 0; height: 0; border-left: 7px solid transparent;
+                border-right: 7px solid transparent; border-top: 10px solid var(--ember); transform: translateX(-7px); }
+  .meter .ptr span { bottom: 12px; left: 7px; color: var(--ember); }
+  .meter .ends { display: flex; justify-content: space-between; font-size: .72rem; color: var(--ash); }
+
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  th, td { padding: .32rem .3rem; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--ash); font-weight: normal; font-size: .76rem; }
+  tr.total td { border-top: 1px solid var(--ash); color: #f0f0f0; font-weight: 600; }
+  td.why { color: var(--bad); font-size: .76rem; text-align: left; }
+
+  .chart svg { width: 100%; height: auto; display: block; }
+  .full { grid-column: 1 / -1; }
+  details { margin-top: 1rem; }
+  summary { cursor: pointer; color: var(--ember); font-family: 'MedievalSharp', cursive; font-size: 1.05rem; }
+  .help { color: #c6cccc; font-size: .88rem; max-width: 50rem; }
+  .help h3 { font-size: .9rem; color: #e6e6e6; margin: 1rem 0 .3rem; }
+  .help p, .help li { margin-bottom: .4rem; }
+  .help ul { padding-left: 1.2rem; }
+  .help code { font-family: ui-monospace, Consolas, monospace; color: var(--ember); }
+  footer { margin-top: 2rem; color: var(--ash); font-size: .76rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="home" href="/">← fatott.com</a>
+  <h1>Fat Ott's Berkshire Valuator</h1>
+  <p class="sub">A working copy of John Kish's <em>Berkshire Hathaway Intrinsivaluator</em> (1999–2014):
+    his method, his data and his five preset assumption sets. Pick a year and a set of
+    assumptions, or type your own. The data ends with his last update in spring 2014.</p>
+
+  <div class="pickers">
+    <label>Scenario (data as of)
+      <select id="scenario"></select>
+    </label>
+    <label>Assumption set
+      <select id="set"></select>
+    </label>
+  </div>
+  <p class="set-note" id="set-note"></p>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="assump-h">
+      <h2 id="assump-h">Assumptions</h2>
+      <div class="fields" id="fields"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="value-h">
+      <h2 id="value-h">Intrinsic value</h2>
+      <div class="headline">
+        <div class="stat"><div class="k">Per A share</div><div class="v num" id="iv-a">—</div>
+          <div class="s num" id="price-a"></div></div>
+        <div class="stat"><div class="k">Per B share</div><div class="v small num" id="iv-b">—</div>
+          <div class="s num" id="price-b"></div></div>
+        <div class="stat"><div class="k">Price / value (A)</div><div class="v num" id="piv">—</div>
+          <div class="s" id="piv-note"></div></div>
+      </div>
+      <div class="reasons" id="reasons"></div>
+
+      <div class="meter" id="meter" aria-label="Price to value against its history"></div>
+
+      <table class="num" aria-label="How the value adds up">
+        <thead><tr><th>Piece</th><th>$ millions</th><th>Per A share</th></tr></thead>
+        <tbody id="breakdown"></tbody>
+      </table>
+    </section>
+
+    <section class="panel full chart" aria-labelledby="chart-h">
+      <h2 id="chart-h">Value per A share under each assumption set</h2>
+      <div id="chart"></div>
+    </section>
+
+    <section class="panel full" aria-labelledby="data-h">
+      <h2 id="data-h">Data for this scenario <span style="color:var(--ash);font-size:.8rem">(Kish's figures, as published)</span></h2>
+      <table class="num" style="max-width:34rem"><tbody id="data"></tbody></table>
+    </section>
+  </div>
+
+  <details>
+    <summary>How to use the boxes</summary>
+    <div class="help">
+      <h3>How the value is built</h3>
+      <p>Value = investments (less the float, which belongs to policyholders) + operating
+        subsidiaries + the value of each insurance float pool − whatever share of deferred taxes
+        you count − long-term debt. Each piece is shown in the table above.</p>
+      <h3>Discount rate</h3>
+      <ul>
+        <li>Blank or <code>0</code>: the scenario's 30-year Treasury yield. <code>9</code>: a fixed 9%.</li>
+        <li><code>+2</code> or <code>-1</code>: the Treasury yield plus or minus that much.</li>
+        <li><code>#7</code>: the Treasury yield, but never below 7%.</li>
+        <li><code>%50|11</code>: half of a fixed 11% and half the Treasury yield.</li>
+        <li>Five values separated by colons set the rate separately for subsidiaries, equity
+          earnings, BHRG, GEICO and Gen Re, e.g. <code>11:11:%50|11:%50|11:%50|11</code>.</li>
+      </ul>
+      <h3>Float return</h3>
+      <p>What the float earns each year, in percent. Blank uses the Treasury yield; <code>+1</code>
+        or <code>-1</code> offsets it. <code>#</code> counts today's float as if it were Berkshire's
+        own money and values only its future growth, less its cost.</p>
+      <h3>Growth fields</h3>
+      <ul>
+        <li><code>3</code>: 3% a year, forever. Negative and fractional rates are fine.</li>
+        <li><code>3|10:2</code>: 3% a year for 10 years, then 2% forever. Stages chain:
+          <code>15|5:10|7:5</code>.</li>
+        <li><code>15|5%50:5</code>: count only 50% of that stage's earnings; the rest is
+          reinvested to pay for the growth.</li>
+        <li><code>x12</code>: 12 times the current figure, no discounting.</li>
+        <li>A leading <code>!</code> (subsidiaries and equity only) taxes the figure first: 35% on
+          subsidiary earnings, 14% on equity earnings. These are Kish's rates, set before the 2017
+          tax cut.</li>
+        <li>Blank equity growth keeps the stock holdings at market value. Any other entry values
+          them on their look-through earnings instead (not available before 1989).</li>
+      </ul>
+      <h3>Float costs and tax deferral</h3>
+      <p>A float cost is the yearly underwriting cost as a percent of that pool's float; a negative
+        number is an underwriting profit. Tax deferral is the percent of deferred taxes <em>not</em>
+        counted as a liability: <code>100</code> ignores them, <code>0</code> counts them all.</p>
+      <h3>The meter</h3>
+      <p>The bar spans the lowest to highest price-to-value ratio across the year-end scenarios
+        (1981–2013) for the current assumption set. The white mark is the average; the orange
+        pointer is the scenario you picked.</p>
+    </div>
+  </details>
+
+  <footer>
+    Method and data: John Kish, <em>Berkshire Hathaway Intrinsivaluator</em>, creativeacademics.com,
+    1999–2014, read from the
+    <a href="https://web.archive.org/web/20181008075028/http://creativeacademics.com:80/finance/IV.html">archived page</a>
+    (Wayback Machine snapshot of 2018-10-08). His figures are used as published, not re-checked
+    against Berkshire's filings. Reproducing his numbers checks the arithmetic, not his
+    assumptions. For study, not investment advice.<br>
+    Engine <span id="engine-version"></span>.
+  </footer>
+</div>
+
+<script src="kish-data.js"></script>
+<script src="engine.js"></script>
+<script>
+// Page logic only. KEY FUNCTIONS & PATTERNS
+//   BrkEngine (engine.js)   all parsing and valuation; this script reads the boxes and draws.
+//   KISH_*_RAW (kish-data.js)  Kish's data and presets, verbatim.
+//   userSet                 the "User" assumption set, created on the first edit; session only.
+//   render()                recomputes everything from the boxes on every change; nothing cached.
+(function () {
+  "use strict";
+  var E = window.BrkEngine;
+  var scenarios = KISH_SCENARIOS_RAW.map(E.parseScenario);
+  var presets = KISH_ASSUMPTIONS_RAW.map(E.parseAssumptionSet);
+
+  // Kish's own descriptions of each preset (from his page), reworded for this page.
+  var PRESET_NOTES = {
+    M: "Subsidiaries at 12 times pretax earnings; float counted as Berkshire's own money, no growth; about two-thirds of deferred taxes counted as a liability.",
+    C: "Close to the investments-plus-earnings table in Buffett's letters: holdings at market, float counted as Berkshire's own money, subsidiary pretax earnings capitalized at the Treasury yield (7% floor) with no growth, deferred taxes ignored.",
+    O: "Growth for 10 years, then 2%; float earns 8.5% (half stocks at 11%, half bonds at 6%) less each pool's cost; Treasury yield with a 7% floor; half of deferred taxes counted.",
+    W: "Like Optimistic, but subsidiaries discounted at an 11% cost of capital (5% growth for 10 years), and floats at a half-and-half blend of 11% and the Treasury yield.",
+    L: "As if holdings were sold: all deferred taxes counted; subsidiaries at 10 times after-tax earnings; float counted as Berkshire's own money.",
+    U: "Your own set. Switch to a preset and back to compare."
+  };
+
+  var FIELDS = [
+    { id: "discount",    label: "Discount rate" },
+    { id: "floatReturn", label: "Float return" },
+    { id: "subGrowth",   label: "Subsidiary earnings growth" },
+    { id: "eqGrowth",    label: "Equity earnings growth (blank = holdings at market)" },
+    { id: "bhrgGrowth",  label: "BHRG",    group: "Float growth" },
+    { id: "geicoGrowth", label: "GEICO",   group: "Float growth" },
+    { id: "grnGrowth",   label: "Gen Re",  group: "Float growth" },
+    { id: "bhrgCost",    label: "BHRG",    group: "Float cost, % of float" },
+    { id: "geicoCost",   label: "GEICO",   group: "Float cost, % of float" },
+    { id: "grnCost",     label: "Gen Re",  group: "Float cost, % of float" },
+    { id: "taxDeferral", label: "Tax deferral, % of deferred taxes not counted" }
+  ];
+
+  var DATA_ROWS = [
+    ["treasury", "30-year Treasury yield", "pct"],
+    ["shares", "Shares (millions of A equivalents)", "shares"],
+    ["equityInvestments", "Equity investments", "m"],
+    ["fixedInvestments", "Fixed investments (cash + bonds)", "m"],
+    ["financialProducts", "Financial products, net", "m"],
+    ["midAmericanBonds", "MidAmerican bonds", "m"],
+    ["equityEarnings", "Equity (look-through) earnings", "m"],
+    ["subsidiaryEarnings", "Subsidiary pretax earnings", "m"],
+    ["floatBHRG", "BHRG float", "m"],
+    ["floatGEICO", "GEICO + other primary float", "m"],
+    ["floatGRN", "General Re float", "m"],
+    ["deferredTaxes", "Deferred taxes", "m"],
+    ["ltDebt", "Long-term debt", "m"],
+    ["priceA", "Class A price", "usd"],
+    ["priceB", "Class B price", "usd2"]
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var userSet = null;
+
+  // ---- formatting ----
+  function money(x, decimals) {
+    if (x === null || x === undefined || !isFinite(x)) return "—";
+    var d = decimals || 0;
+    var s = Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    return (x < 0 ? "−$" : "$") + s;
+  }
+  function millions(x) { return x === null ? "—" : money(x) + "M"; }
+  function ratio(x) { return x === null || x === undefined ? "—" : x.toFixed(2); }
+  function pct(x) { return (Math.round(x * 100) / 100).toFixed(2) + "%"; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // ---- build controls ----
+  scenarios.forEach(function (s, i) {
+    var o = document.createElement("option");
+    o.value = i;
+    o.textContent = s.date === null ? "Current (Kish's last update, spring 2014)" : "Year-end " + s.label;
+    $("scenario").appendChild(o);
+  });
+
+  function rebuildSetOptions(selectedKey) {
+    var sel = $("set");
+    sel.innerHTML = "";
+    presets.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p.key; o.textContent = p.name;
+      sel.appendChild(o);
+    });
+    if (userSet) {
+      var o = document.createElement("option");
+      o.value = "U"; o.textContent = "User (U)";
+      sel.appendChild(o);
+    }
+    sel.value = selectedKey;
+  }
+
+  var fieldsBox = $("fields");
+  var lastGroup = null, groupRow = null;
+  FIELDS.forEach(function (f) {
+    var wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.id = "f-" + f.id;
+    wrap.innerHTML = '<label for="in-' + f.id + '">' + esc(f.label) + '</label>' +
+      '<input type="text" id="in-' + f.id + '" autocomplete="off" spellcheck="false" aria-describedby="echo-' + f.id + '">' +
+      '<div class="echo" id="echo-' + f.id + '"></div>';
+    if (f.group) {
+      if (f.group !== lastGroup) {
+        var gl = document.createElement("div");
+        gl.className = "group-label"; gl.textContent = f.group;
+        fieldsBox.appendChild(gl);
+        groupRow = document.createElement("div");
+        groupRow.className = "pool-row";
+        fieldsBox.appendChild(groupRow);
+        lastGroup = f.group;
+      }
+      groupRow.appendChild(wrap);
+    } else {
+      lastGroup = null;
+      fieldsBox.appendChild(wrap);
+    }
+    $("in-" + f.id).addEventListener("input", onEdit);
+  });
+
+  // ---- state ----
+  function currentSetKey() { return $("set").value; }
+  function currentSet() {
+    var key = currentSetKey();
+    if (key === "U") return userSet;
+    return presets.filter(function (p) { return p.key === key; })[0];
+  }
+  function fillBoxes(set) {
+    FIELDS.forEach(function (f) { $("in-" + f.id).value = set[f.id]; });
+  }
+  function readBoxes() {
+    var s = { name: "User (U)", key: "U" };
+    FIELDS.forEach(function (f) { s[f.id] = $("in-" + f.id).value.trim(); });
+    return s;
+  }
+
+  function onEdit() {
+    userSet = readBoxes();
+    if (currentSetKey() !== "U") rebuildSetOptions("U");
+    render();
+  }
+
+  $("set").addEventListener("change", function () { fillBoxes(currentSet()); render(); });
+  $("scenario").addEventListener("change", render);
+  window.addEventListener("resize", function () { renderChart(scenarios[+$("scenario").value]); });
+
+  // ---- explanations beside the boxes ----
+  function echoFor(fieldId, res, scenario, result) {
+    if (!res) return "";
+    if (fieldId === "discount") {
+      if (!res.rates) return "";
+      var r = res.rates;
+      var same = r.every(function (x) { return Math.abs(x.rate - r[0].rate) < 1e-12; });
+      if (same) return r[0].how + " → " + pct(r[0].rate);
+      var names = ["subsidiaries", "equity", "BHRG", "GEICO", "Gen Re"];
+      return r.map(function (x, i) { return names[i] + " " + pct(x.rate); }).join(", ");
+    }
+    if (fieldId === "floatReturn") {
+      var fr = res.floatReturn;
+      if (!fr) return "";
+      return fr.mode === "equity" ? "float counted as Berkshire's own money" : fr.how + " → " + pct(fr.rate);
+    }
+    if (res.growth && fieldId in res.growth) return E.describeGrowth(res.growth[fieldId]);
+    if (res.costs && fieldId in res.costs) {
+      var c = res.costs[fieldId];
+      if (c === null) return "";
+      return c < 0 ? "underwriting profit of " + Math.abs(c) + "% a year" : (c === 0 ? "no cost" : c + "% a year");
+    }
+    if (fieldId === "taxDeferral") {
+      if (res.deferral === null) return "";
+      return (100 - res.deferral) + "% counted: " + millions(scenario.deferredTaxes * (1 - res.deferral / 100));
+    }
+    return "";
+  }
+
+  // ---- the meter ----
+  function renderMeter(set, piv) {
+    var box = $("meter");
+    var h = E.historicalPIV(scenarios, set);
+    if (!h || piv === null) { box.innerHTML = ""; return; }
+    var lo = Math.min(h.min, piv), hi = Math.max(h.max, piv);
+    var padding = (hi - lo) * 0.04 || 0.05;
+    lo -= padding; hi += padding;
+    var pos = function (v) { return ((v - lo) / (hi - lo) * 100).toFixed(2) + "%"; };
+    box.innerHTML =
+      '<div class="k" style="font-size:.74rem;color:var(--ash)">Price / value against 1981–2013 for this assumption set</div>' +
+      '<div class="bar">' +
+        '<div class="span" style="left:' + pos(h.min) + ';width:calc(' + pos(h.max) + ' - ' + pos(h.min) + ')"></div>' +
+        '<div class="mark" style="left:' + pos(h.mean) + '"><span>avg ' + ratio(h.mean) + '</span></div>' +
+        '<div class="ptr" style="left:' + pos(piv) + '"><span>' + ratio(piv) + '</span></div>' +
+      '</div>' +
+      '<div class="ends num"><span>low ' + ratio(h.min) + '</span><span>high ' + ratio(h.max) + '</span></div>';
+  }
+
+  // ---- the comparison chart ----
+  function renderChart(scenario) {
+    var sets = presets.slice();
+    if (userSet) sets.push(userSet);
+    var items = sets.map(function (s) {
+      var r = E.computeIV(scenario, s);
+      return { name: s.name, key: s.key, v: r.ok ? r.ivPerA : null, err: !r.ok };
+    });
+    var vals = items.map(function (i) { return i.v; }).filter(function (v) { return v !== null && v > 0; });
+    var maxV = Math.max.apply(null, vals.concat([scenario.priceA]));
+    // Draw at the container's own width so the text stays legible on a phone.
+    var W = Math.max(300, Math.min(720, $("chart").clientWidth || 720));
+    var narrow = W < 520;
+    var rowH = 30, left = narrow ? 112 : 150, right = 72, top = 10;
+    var labelSize = narrow ? 11 : 13;
+    var H = top + items.length * rowH + 26;
+    var x = function (v) { return left + (Math.max(v, 0) / maxV) * (W - left - right); };
+    var active = currentSetKey();
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Value per A share by assumption set, with the price">';
+    items.forEach(function (it, i) {
+      var y = top + i * rowH;
+      var isActive = it.key === active;
+      var name = narrow ? it.name.replace(/\s*\([A-Z]\)$/, "") : it.name;   // "(M)" suffix dropped on phones
+      svg += '<text x="' + (left - 8) + '" y="' + (y + 18) + '" text-anchor="end" font-size="' + labelSize + '" fill="' + (isActive ? "#ff7a1e" : "#c6cccc") + '">' + esc(name) + '</text>';
+      if (it.v === null || it.v <= 0) {
+        var why = it.err ? "input error" : (it.v === null ? "undefined" : "not positive: " + money(it.v));
+        svg += '<text x="' + (left + 4) + '" y="' + (y + 18) + '" font-size="12" fill="#ef5350">' + why + '</text>';
+      } else {
+        svg += '<rect x="' + left + '" y="' + (y + 5) + '" width="' + (x(it.v) - left).toFixed(1) + '" height="18" rx="3" fill="' + (isActive ? "#ff7a1e" : "rgba(138,154,154,.55)") + '"/>';
+        svg += '<text x="' + (x(it.v) + 6) + '" y="' + (y + 18) + '" font-size="12" fill="#e6e6e6">' + money(it.v) + '</text>';
+      }
+    });
+    var px = x(scenario.priceA);
+    svg += '<line x1="' + px + '" x2="' + px + '" y1="' + (top - 4) + '" y2="' + (top + items.length * rowH) + '" stroke="#e6e6e6" stroke-dasharray="4 3"/>';
+    svg += '<text x="' + px + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="#e6e6e6">price ' + money(scenario.priceA) + '</text>';
+    svg += "</svg>";
+    $("chart").innerHTML = svg;
+  }
+
+  // ---- main render ----
+  function render() {
+    var scenario = scenarios[+$("scenario").value];
+    var set = currentSet();
+    var r = E.computeIV(scenario, set);
+    var key = currentSetKey();
+    $("set-note").textContent = PRESET_NOTES[key] || "";
+
+    // Box states and explanations.
+    var errByField = {};
+    (r.errors || []).forEach(function (e) { errByField[e.field] = e.message; });
+    FIELDS.forEach(function (f) {
+      var box = $("f-" + f.id);
+      var echo = $("echo-" + f.id);
+      if (errByField[f.id]) {
+        box.classList.add("error");
+        echo.textContent = errByField[f.id];
+      } else {
+        box.classList.remove("error");
+        echo.textContent = echoFor(f.id, r.resolved, scenario, r);
+      }
+    });
+
+    var good = r.ok && r.ivPerA !== null;
+
+    // Prices, and the B-share price/value ratio under the B value.
+    $("price-a").textContent = "price " + money(scenario.priceA);
+    $("price-b").textContent = "price " + money(scenario.priceB, 2) +
+      (good && r.pivB !== null ? " · price/value " + ratio(r.pivB) : "");
+    $("iv-a").textContent = good ? money(r.ivPerA) : "—";
+    $("iv-b").textContent = good ? money(r.ivPerB, 2) : "—";
+    var pivEl = $("piv");
+    pivEl.textContent = good ? ratio(r.pivA) : "—";
+    pivEl.className = "v num" + (good && r.pivA !== null ? (r.pivA < 1 ? " good" : " bad") : "");
+    $("piv-note").textContent = !good ? ""
+      : r.pivA === null ? "value is not positive"
+      : (r.pivA < 1 ? Math.round((1 - r.pivA) * 100) + "% below value" : Math.round((r.pivA - 1) * 100) + "% above value");
+
+    // Engine reasons read "Piece: why". Pieces that share a reason are listed together.
+    var reasons;
+    if (!r.ok) {
+      reasons = ["Fix the flagged box" + (r.errors.length > 1 ? "es" : "") + " to see a value."];
+    } else {
+      var byWhy = {}, order = [];
+      (r.reasons || []).forEach(function (x) {
+        var cut = x.indexOf(": ");
+        var piece = x.slice(0, cut), why = x.slice(cut + 2);
+        if (!(why in byWhy)) { byWhy[why] = []; order.push(why); }
+        byWhy[why].push(piece);
+      });
+      reasons = order.map(function (why) { return "Undefined — " + byWhy[why].join(", ") + ": " + why + "."; });
+    }
+    $("reasons").textContent = reasons.join(" ");
+
+    // Breakdown.
+    var tb = $("breakdown");
+    if (!r.ok) {
+      tb.innerHTML = "";
+    } else {
+      var c = r.components, n = scenario.shares;
+      var eqNote = r.resolved.growth.eqGrowth.kind === "market" ? "holdings at market" : "holdings on look-through earnings";
+      var rows = [
+        ["Investments, less float (" + eqNote + ")", c.investments, 1],
+        ["Operating subsidiaries", c.subsidiaries, 1],
+        ["BHRG float", c.floatBHRG, 1],
+        ["GEICO float", c.floatGEICO, 1],
+        ["Gen Re float", c.floatGRN, 1],
+        ["Less: deferred taxes counted", c.deferredTaxCharge, -1],
+        ["Less: long-term debt", c.ltDebt, -1]
+      ];
+      var html = rows.map(function (row) {
+        var comp = row[1];
+        if (comp.value === null) {
+          return "<tr><td>" + esc(row[0]) + '</td><td class="why" colspan="2">undefined: ' + esc(comp.reason) + "</td></tr>";
+        }
+        var v = row[2] * comp.value;
+        return "<tr><td>" + esc(row[0]) + "</td><td>" + millions(v) + "</td><td>" + money(v / n) + "</td></tr>";
+      }).join("");
+      html += '<tr class="total"><td>Intrinsic value</td><td>' + millions(r.iv) + "</td><td>" + money(r.ivPerA) + "</td></tr>";
+      tb.innerHTML = html;
+    }
+
+    renderMeter(set, good ? r.pivA : null);
+    renderChart(scenario);
+
+    // Data table.
+    $("data").innerHTML = DATA_ROWS.map(function (d) {
+      var v = scenario[d[0]], shown;
+      if (v === null) shown = "N/A";
+      else if (d[2] === "pct") shown = pct(v);
+      else if (d[2] === "shares") shown = v.toFixed(3) + "M";
+      else if (d[2] === "usd") shown = money(v);
+      else if (d[2] === "usd2") shown = money(v, 2);
+      else shown = millions(v);
+      return "<tr><td>" + esc(d[1]) + "</td><td>" + shown + "</td></tr>";
+    }).join("");
+  }
+
+  $("engine-version").textContent = E.ENGINE_VERSION;
+  rebuildSetOptions(presets[0].key);
+  fillBoxes(presets[0]);
+  render();
+})();
+</script>
+</body>
+</html>
