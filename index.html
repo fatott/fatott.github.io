@@ -57,6 +57,7 @@
             transition: all 0.15s ease;
         }
         .tab:hover { opacity: 1; }
+        a.tab { text-decoration: none; } /* a tab that links to a page of its own */
         .tab.active {
             color: #0b0f0f;
             background: var(--ember);
@@ -383,6 +384,7 @@
         <button class="tab" data-view="nonogram">Nonogram</button>
         <button class="tab" data-view="battleships">Battleships</button>
         <button class="tab" data-view="market">Market</button>
+        <a class="tab" href="wordcoach/">Word Coach</a>
     </nav>
 
     <div class="pumpkin-wrap">
@@ -529,7 +531,7 @@
         /* =========================================================
            Tab navigation
         ========================================================= */
-        var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('button.tab')); // linked pages (a.tab) navigate normally
 
         function showView(name) {
             var prev = document.body.dataset.view;

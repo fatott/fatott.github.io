@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fat Ott's Word Coach</title>
+<!-- Interface only. The color rule, the search and the grade rules are in solver.js, the word
+     lists in words.js, and the slow search runs in worker.js. SPEC.md describes all of it. -->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=MedievalSharp&display=swap');
+
+  :root {
+    --ash: #8a9a9a;
+    --ember: #ff7a1e;
+    --text: #d4d8d8;
+    --panel: rgba(26, 58, 58, .26);
+    --line: rgba(138, 154, 154, .2);
+    --g: #4a9a5c;
+    --y: #c49b26;
+    --x: #3a4646;
+    --key: #1d2a2a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  body {
+    background: #000; color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 1.2rem clamp(.8rem, 3vw, 2rem) 3rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  a { color: var(--ember); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .home { font-size: .82rem; color: var(--ash); text-decoration: none; }
+  h1 { font-family: 'MedievalSharp', cursive; color: var(--ember); font-weight: normal;
+       font-size: clamp(1.7rem, 4.5vw, 2.6rem); margin: .4rem 0 .2rem; letter-spacing: .02em; }
+  h2 { font-family: 'MedievalSharp', cursive; color: #e6e6e6; font-weight: normal;
+       font-size: 1.15rem; margin-bottom: .6rem; letter-spacing: .02em; }
+  .sub { color: var(--ash); font-size: .9rem; max-width: 46rem; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .top { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: end; justify-content: space-between; }
+  .opts { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; font-size: .86rem; color: #c6cccc; }
+  .opts label { display: flex; gap: .4rem; align-items: center; min-height: 40px; cursor: pointer; }
+  .opts input { accent-color: var(--ember); width: 1rem; height: 1rem; }
+  .btn {
+    font-family: 'MedievalSharp', cursive; font-size: 1rem; letter-spacing: .05em;
+    color: #0b0f0f; background: var(--ember); border: none; border-radius: 7px;
+    padding: .5rem 1.3rem; min-height: 40px;
+    box-shadow: 0 0 16px rgba(255, 120, 30, .4);
+    transition: transform .12s ease, box-shadow .2s ease;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 0 24px rgba(255, 120, 30, .65); }
+  .btn.quiet { background: none; color: var(--ash); border: 1px solid var(--line); box-shadow: none; }
+  .btn.quiet:hover { color: var(--ember); border-color: var(--ember); }
+
+  .main { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 1.6rem; margin-top: 1.2rem; }
+  @media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Board and keyboard ---------------------------------------------------------------------- */
+  .msg { min-height: 1.6rem; text-align: center; font-weight: 600; color: #f0f0f0; margin-bottom: .4rem; }
+  .board { display: grid; gap: 6px; width: min(100%, 330px); margin: 0 auto 1rem; }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .t {
+    aspect-ratio: 1; display: grid; place-items: center;
+    font: 700 clamp(1.3rem, 6vw, 1.75rem)/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    text-transform: uppercase; color: #f0f0f0;
+    border: 2px solid var(--line); border-radius: 5px; background: #070b0b;
+  }
+  .t.f { border-color: var(--ash); }
+  .t.G, .t.Y, .t.X { border-color: transparent; }
+  .t.G { background: var(--g); } .t.Y { background: var(--y); } .t.X { background: var(--x); }
+  .t.pop { animation: pop .22s ease-out; } /* only the row just scored */
+  @keyframes pop { 50% { transform: scale(1.07); } }
+
+  .kb { display: grid; gap: 6px; }
+  .kr { display: flex; gap: 5px; justify-content: center; }
+  .k {
+    flex: 1; max-width: 42px; height: 52px; border: 0; border-radius: 5px; padding: 0;
+    background: var(--key); color: #e6e6e6; font-weight: 700; font-size: .85rem; text-transform: uppercase;
+    touch-action: manipulation; /* no double-tap zoom when typing a doubled letter on a phone */
+  }
+  .k.w { max-width: 66px; flex: 1.5; font-size: .72rem; }
+  .k.G { background: var(--g); } .k.Y { background: var(--y); } .k.X { background: var(--x); color: #9aa6a6; }
+
+  .pick { margin-top: 1rem; font-size: .86rem; color: var(--ash); }
+  .pick summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--ember); }
+  .pick form { display: flex; gap: .5rem; }
+  .pick input {
+    font: 1rem ui-monospace, Consolas, monospace; padding: 0 .6rem; min-height: 40px; width: 8em;
+    border-radius: 6px; border: 1px solid var(--line); background: #0b1212; color: var(--text); text-transform: uppercase;
+  }
+
+  /* Coach notes ------------------------------------------------------------------------------- */
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; margin-bottom: .7rem; }
+  .nh { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; align-items: baseline; font-size: .9rem; color: var(--ash); }
+  .nh b { color: #f0f0f0; font-size: 1.1rem; letter-spacing: .06em; }
+  .grade { font-size: .76rem; font-weight: 700; padding: .1rem .6rem; border-radius: 99px; white-space: nowrap; }
+  .grade.a { background: var(--g); color: #fff; }
+  .grade.b { background: var(--y); color: #111; }
+  .grade.c { background: var(--ember); color: #111; }
+  .grade.n { background: var(--key); color: var(--ash); }
+  .cmp { display: grid; grid-template-columns: auto 1fr auto; gap: .3rem .8rem; margin-top: .6rem; font-size: .86rem; align-items: center; }
+  .cmp .v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cmp b { color: #f0f0f0; letter-spacing: .04em; }
+  .bar { height: 8px; border-radius: 4px; background: rgba(138, 154, 154, .14); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ash); }
+  .bar.me i { background: var(--ember); }
+  .tip { margin-top: .5rem; font-size: .84rem; color: #c6cccc; }
+  .wait { margin-top: .5rem; font-size: .84rem; color: var(--ash); font-style: italic; }
+  .note details { margin-top: .4rem; font-size: .8rem; color: var(--ash); }
+  .note summary { cursor: pointer; min-height: 30px; display: flex; align-items: center; }
+  .wl { letter-spacing: .04em; overflow-wrap: anywhere; color: #c6cccc; }
+  .empty { color: var(--ash); font-size: .9rem; }
+
+  /* Practice record -------------------------------------------------------------------------- */
+  .stats { margin-top: 2rem; }
+  .sgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+  .s { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; }
+  .s b { display: block; font-size: 1.5rem; color: #f0f0f0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .s span { font-size: .76rem; color: var(--ash); }
+  .dist { display: grid; gap: .35rem; max-width: 600px; margin-bottom: 1rem; }
+  .dr { display: grid; grid-template-columns: 3em 1fr 3em; gap: .6rem; align-items: center; font-size: .84rem; color: var(--ash); }
+  .dr .bar { height: 16px; }
+  .dr .bar i { background: var(--g); }
+  .dr .bar.you i { background: var(--ember); }
+  .foot { font-size: .78rem; color: var(--ash); max-width: 52rem; margin-top: 1.4rem; }
+  .foot p + p { margin-top: .5rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="home" href="../">&larr; fatott.com</a>
+
+  <header class="top">
+    <div>
+      <h1>Fat Ott's Word Coach</h1>
+      <p class="sub">Guess the five-letter word in six tries. After each guess the coach compares your
+        pick with the solver's, so you can see where guesses 2 and 3 lose ground.</p>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="autoSlate" checked> Open with SLATE</label>
+      <label><input type="checkbox" id="liveCoach" checked> Coach after each guess</label>
+      <button class="btn" id="newBtn">New game</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section aria-label="Game">
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <div class="board" id="board"></div>
+      <div class="kb" id="kb"></div>
+      <details class="pick">
+        <summary>Practice a specific answer (e.g. replay today's, if it's on the 2022 list)</summary>
+        <form id="pickForm">
+          <input id="pickIn" maxlength="5" aria-label="Answer to practice" autocomplete="off" spellcheck="false">
+          <button class="btn quiet">Play it</button>
+        </form>
+      </details>
+    </section>
+
+    <section aria-label="Coach notes">
+      <h2>Coach notes</h2>
+      <div id="notes"></div>
+    </section>
+  </main>
+
+  <section class="stats" aria-label="Practice record">
+    <h2>Practice record</h2>
+    <div class="sgrid" id="sgrid"></div>
+    <div class="dist" id="dist"></div>
+    <button class="btn quiet" id="resetBtn">Reset record</button>
+  </section>
+
+  <footer class="foot">
+    <p>"Words left" is the number of answers still possible after a guess, averaged over every answer
+      that was possible before it. Lower is better. "Best legal" is the best word that could still be
+      the answer. "Best probe" can be any allowed word, including one that can't be the answer, and
+      may be an obscure word few players would think of. Grades give a word that could be the answer credit for the chance to win on the spot.
+      Openers aren't graded: the top choices are close, and tools rank them on different measures.</p>
+    <p>The solver is greedy: it minimizes words left one guess ahead, which isn't quite the same as
+      minimizing guesses. It also knows the exact answer list, which you don't. That list is the
+      early-2022 version of 2,309 answers, and the live game's list has changed since.</p>
+    <p>Your practice record is saved in this browser only. The averages count finished games; a game
+      you leave for a new one after typing a guess is counted as left unfinished.</p>
+    <p>Solver <span id="ver"></span>.</p>
+  </footer>
+</div>
+
+<script src="words.js"></script>
+<script src="solver.js"></script>
+<script>
+// Word Coach page script: game state, input, rendering and the practice record.
+//
+// KEY LIBRARIES, FUNCTIONS & PATTERNS
+//   Worker + jobs Map        the slow search runs in worker.js. Each request gets an id; a Map
+//                            from id to the waiting Promise's resolve function delivers the answer.
+//   Promise / Promise.all    analyze() returns one Promise per guess; finish() waits for all of a
+//                            game's analyses before recording the game.
+//   requestAnimationFrame + setTimeout(0)   lets the browser paint "working out…" before a
+//                            main-thread search (the no-worker fallback) blocks the screen.
+//   localStorage             the practice record, kept in this browser under REC_KEY (schema below).
+//   innerHTML + esc()        the board and notes are rebuilt as HTML strings; esc() escapes text
+//                            that is not a validated word or a number.
+//   closest("[data-k]")      one click listener on the on-screen keyboard finds which key was hit.
+//   event.detail             0 for a click made with the keyboard, 1+ for a mouse or touch click;
+//                            used to drop focus after mouse clicks only.
+//   details[data-g][data-i]  each word list is tagged with its game and guess, so renderNotes()
+//                            can read which lists are open from the page before redrawing them.
+(function () {
+  "use strict";
+
+  var S = window.WordCoachSolver;
+  var ANSWERS = window.WordCoachWords.ANSWERS;
+  var ALLOWED = window.WordCoachWords.ALLOWED;
+  var ANSWER_SET = new Set(ANSWERS);
+  var ALLOWED_SET = new Set(ALLOWED);
+  var COLOR_NAMES = ["gray", "yellow", "green"];
+  var LIST_MAX = 40; // a note lists the words left only up to 40, which fit without scrolling
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+  var up = function (w) { return w.toUpperCase(); };
+
+  /* ---- Analysis: in the worker when one starts, otherwise on this thread ----------------- */
+
+  var worker = null, jobs = new Map(), nextJob = 1;
+
+  function computeHere(cands) {
+    var legal = S.best(cands, cands), probe = S.best(cands, ALLOWED);
+    return { bl: legal[0], ble: legal[1], bp: probe[0], bpe: probe[1] };
+  }
+  function runHere(id) {
+    var job = jobs.get(id);
+    jobs.delete(id);
+    requestAnimationFrame(function () {
+      setTimeout(function () { job.resolve(computeHere(job.cands)); }, 0);
+    });
+  }
+  try {
+    worker = new Worker("worker.js");
+    worker.onmessage = function (e) {
+      var job = jobs.get(e.data.id);
+      if (job) { jobs.delete(e.data.id); job.resolve(e.data); }
+    };
+    worker.onerror = function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      // A script that fails to load fires a plain event with no message.
+      console.warn("Word Coach: the worker failed (" + ((e && e.message) || "worker.js did not load") +
+        "); searching on the main thread instead.");
+      worker.terminate();
+      worker = null;
+      Array.from(jobs.keys()).forEach(runHere);
+    };
+  } catch (err) {
+    // Browsers refuse workers for pages opened from a local file.
+    console.warn("Word Coach: no worker (" + err.message + "); searching on the main thread instead.");
+    worker = null;
+  }
+
+  // Best legal and best probe for the answers still possible. Before any guess the candidates are
+  // the full list, and the precomputed opener picks stand in for a seconds-long search.
+  function analyze(cands, isOpener) {
+    if (isOpener) {
+      return Promise.resolve({
+        bl: S.OPENER_BEST_LEGAL, ble: S.expLeft(S.OPENER_BEST_LEGAL, cands),
+        bp: S.OPENER_BEST_PROBE, bpe: S.expLeft(S.OPENER_BEST_PROBE, cands)
+      });
+    }
+    return new Promise(function (resolve) {
+      var id = nextJob++;
+      jobs.set(id, { cands: cands, resolve: resolve });
+      if (worker) worker.postMessage({ id: id, cands: cands });
+      else runHere(id);
+    });
+  }
+
+  /* ---- Practice record --------------------------------------------------------------------- */
+
+  // Stored as JSON under REC_KEY:
+  //   games      one entry per finished game, oldest first:
+  //     a        the answer
+  //     t        guesses taken, 1–6, or 7 for a loss (so a loss counts as worse than six guesses)
+  //     ex       for each guess after the opener with 3+ candidates: its expected words left minus
+  //              the best legal word's (positive = worse than best legal, negative = a better probe)
+  //     d        local date played, YYYY-MM-DD
+  //     v        the SOLVER_VERSION that graded it
+  //   abandoned  games left for a new one after at least one typed guess
+  var REC_KEY = "fatottWordCoach_v1";
+
+  function loadRec() {
+    var r = null;
+    try { r = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) { r = null; }
+    if (!r || !Array.isArray(r.games)) r = { games: [] };
+    // Drop malformed entries rather than let one bad value stop the page.
+    r.games = r.games.filter(function (x) { return x && typeof x.t === "number" && x.t >= 1 && x.t <= 7; });
+    if (typeof r.abandoned !== "number" || !(r.abandoned >= 0)) r.abandoned = 0;
+    return r;
+  }
+  // Re-read before every change, so a game finished in another tab is not overwritten.
+  function updateRec(change) {
+    rec = loadRec();
+    change(rec);
+    try { localStorage.setItem(REC_KEY, JSON.stringify(rec)); } catch (e) { /* storage blocked */ }
+    stats();
+  }
+  function localDate() {
+    var d = new Date(), pad = function (x) { return String(x).padStart(2, "0"); };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+
+  var rec = loadRec();
+  var resets = 0; // bumped by Reset, so a game whose analyses finish after a reset is not re-added
+
+  /* ---- Game -------------------------------------------------------------------------------- */
+
+  // game: { id, answer, guesses: [note], cur (letters typed in the current row), cands (answers still
+  // possible), over, keys (letter -> best color seen), typed (guesses the player typed),
+  // popRow (row to animate on the next draw, or -1) }
+  // note: { w, p (colors), n (candidates before), inCands, opener, after (candidates after),
+  // my, bl, ble, bp, bpe (see worker.js), pending, job (Promise), open (word list shown) }
+  var game = null;
+  var gamesStarted = 0; // gives each game an id, so a redraw never mixes up two games' notes
+
+  var kbRows = ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"];
+  $("kb").innerHTML = kbRows.map(function (r) {
+    return '<div class="kr">' + r.split("").map(function (c) {
+      if (c === "+") return '<button class="k w" data-k="Enter">Enter</button>';
+      if (c === "-") return '<button class="k w" data-k="Backspace" aria-label="Delete">Del</button>';
+      return '<button class="k" data-k="' + c + '" id="k-' + c + '">' + c + "</button>";
+    }).join("") + "</div>";
+  }).join("");
+
+  function newGame(forced) {
+    if (game && !game.over && game.typed > 0) updateRec(function (r) { r.abandoned++; });
+    // Typing is always next, so drop focus from whatever started the game (New game, Play it),
+    // or the next Enter would start another game instead of submitting a guess.
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    game = {
+      id: ++gamesStarted,
+      answer: forced || ANSWERS[Math.floor(Math.random() * ANSWERS.length)],
+      guesses: [], cur: "", cands: ANSWERS, over: false, keys: {}, typed: 0, popRow: -1
+    };
+    flash("");
+    document.querySelectorAll(".k").forEach(function (k) { k.classList.remove("G", "Y", "X"); });
+    draw();
+    renderNotes();
+    if ($("autoSlate").checked) submit("slate", true);
+  }
+
+  function flash(t) { $("msg").textContent = t; }
+
+  function draw() {
+    var h = "";
+    for (var r = 0; r < 6; r++) {
+      var note = game.guesses[r], label = "";
+      if (note) {
+        label = ' aria-label="Guess ' + (r + 1) + ", " + up(note.w) + ": " +
+          note.p.map(function (c, i) { return up(note.w[i]) + " " + COLOR_NAMES[c]; }).join(", ") + '"';
+      }
+      h += '<div class="row" role="group"' + label + ">";
+      for (var i = 0; i < 5; i++) {
+        var ch = "", cl = "t";
+        if (note) { ch = note.w[i]; cl += " " + "XYG"[note.p[i]] + (r === game.popRow ? " pop" : ""); }
+        else if (r === game.guesses.length && !game.over) { ch = game.cur[i] || ""; if (ch) cl += " f"; }
+        h += '<div class="' + cl + '" aria-hidden="true">' + ch + "</div>";
+      }
+      h += "</div>";
+    }
+    $("board").innerHTML = h;
+  }
+
+  function submit(w, auto) {
+    var g = game;
+    if (g.over) return;
+    if (w.length !== 5) return flash("Need 5 letters");
+    if (!ALLOWED_SET.has(w)) return flash("Not in the word list");
+    flash("");
+    if (!auto) g.typed++;
+
+    var before = g.cands, n = before.length;
+    var p = S.pattern(w, g.answer);
+    var note = {
+      w: w, p: S.colors(p), n: n,
+      inCands: before.indexOf(w) >= 0,
+      opener: g.guesses.length === 0,
+      after: S.filter(before, w, p),
+      pending: false, open: false
+    };
+    // With 2 or fewer candidates there is nothing to compare (SPEC "Computation").
+    if (n > 2) {
+      note.my = S.expLeft(w, before);
+      note.pending = true;
+      note.job = analyze(before, note.opener).then(function (r) {
+        note.bl = r.bl; note.ble = r.ble; note.bp = r.bp; note.bpe = r.bpe;
+        note.pending = false;
+        if (game === g) renderNotes();
+      });
+    }
+    g.guesses.push(note);
+    g.cands = note.after;
+    g.cur = "";
+
+    w.split("").forEach(function (c, i) {
+      var s = note.p[i], old = g.keys[c] === undefined ? -1 : g.keys[c];
+      if (s > old) g.keys[c] = s;
+    });
+    Object.keys(g.keys).forEach(function (c) {
+      var k = $("k-" + c);
+      k.classList.remove("G", "Y", "X");
+      k.classList.add("XYG"[g.keys[c]]);
+    });
+
+    if (w === g.answer) {
+      g.over = true;
+      flash(["Uncanny", "Superb", "Sharp", "Solid", "Steady", "Close call"][g.guesses.length - 1] +
+        " — solved in " + g.guesses.length);
+    } else if (g.guesses.length === 6) {
+      g.over = true;
+      flash("Out of guesses. It was " + up(g.answer));
+    }
+    g.popRow = g.guesses.length - 1;
+    draw();
+    g.popRow = -1;
+    renderNotes();
+    if (g.over) finish(g);
+  }
+
+  // Record the game once every analysis for it is back, so its "extra words left" are complete.
+  function finish(g) {
+    var won = g.guesses[g.guesses.length - 1].w === g.answer;
+    var resetsAtEnd = resets;
+    var pending = g.guesses.map(function (note) { return note.job; }).filter(Boolean);
+    Promise.all(pending).then(function () {
+      if (resets !== resetsAtEnd) return; // the record was reset while these analyses ran
+      updateRec(function (r) {
+        r.games.push({
+          a: g.answer,
+          t: won ? g.guesses.length : 7,
+          ex: g.guesses.filter(function (note) { return note.my != null && !note.opener; })
+                       .map(function (note) { return +(note.my - note.ble).toFixed(2); }),
+          d: localDate(),
+          v: S.SOLVER_VERSION
+        });
+      });
+    });
+  }
+
+  function gradeOf(note) {
+    if (note.pending && note.n > 2 && !note.opener) return ["n", "…"];
+    return S.gradeGuess(note);
+  }
+
+  function renderNotes() {
+    var g = game;
+    // Keep open word lists open: read their state from the page before replacing it.
+    document.querySelectorAll("#notes details[data-i]").forEach(function (d) {
+      var note = g.guesses[+d.getAttribute("data-i")];
+      if (+d.getAttribute("data-g") === g.id && note) note.open = d.open;
+    });
+    if (!g.guesses.length) {
+      $("notes").innerHTML = '<p class="empty">Make a guess. Each note shows how many answers were still ' +
+        "possible, how many your guess leaves on average, and what the solver would have played.</p>";
+      return;
+    }
+    if (!$("liveCoach").checked && !g.over) {
+      $("notes").innerHTML = '<p class="empty">Coach notes are hidden until the game ends. ' +
+        g.guesses.length + " guess" + (g.guesses.length === 1 ? "" : "es") + " made.</p>";
+      return;
+    }
+    var out = g.guesses.map(function (note, i) {
+      var gr = gradeOf(note), body = "";
+      if (note.my != null) {
+        var mx = Math.max(note.my, note.ble || 0, note.bpe || 0, 0.01);
+        var row = function (name, word, v, me) {
+          return "<span>" + name + (word ? " <b>" + esc(up(word)) + "</b>" : "") + "</span>" +
+            '<div class="bar' + (me ? " me" : "") + '"><i style="width:' + Math.max(2, 100 * v / mx) + '%"></i></div>' +
+            '<span class="v">' + v.toFixed(1) + " left</span>";
+        };
+        body = '<div class="cmp">' + row("You", "", note.my, true);
+        if (!note.pending) {
+          body += row("Best legal", note.bl, note.ble);
+          if (note.bp !== note.bl) body += row("Best probe", note.bp, note.bpe);
+        }
+        body += "</div>";
+        if (note.pending) body += '<p class="wait">Working out the solver’s picks…</p>';
+        var tip = "";
+        if (!note.inCands && note.n > 1) tip += "This guess couldn’t have been the answer, so it was a probe. ";
+        if (note.opener) tip += "Openers aren’t graded: the top choices are close, and tools rank them on different measures.";
+        else if (!note.pending && S.probeTipApplies(note)) {
+          tip += "A probe beats every possible answer here (" + note.bpe.toFixed(1) + " vs " + note.ble.toFixed(1) +
+            " left). This is when guessing a word that can’t be the answer pays.";
+        }
+        if (tip) body += '<p class="tip">' + esc(tip) + "</p>";
+      }
+      var k = note.after.length;
+      body += '<details data-g="' + g.id + '" data-i="' + i + '"' + (note.open ? " open" : "") + "><summary>" + k + " word" +
+        (k === 1 ? "" : "s") + " left after this guess" + (k > 1 && k <= LIST_MAX ? " — show" : "") + "</summary>" +
+        (k <= LIST_MAX ? '<div class="wl">' + note.after.map(up).join(" · ") + "</div>" : "Too many to list.") +
+        "</details>";
+      return '<div class="note"><div class="nh"><span>Guess ' + (i + 1) + ": <b>" + esc(up(note.w)) + "</b> · " +
+        note.n.toLocaleString("en-US") + " possible before</span>" +
+        (gr[1] ? '<span class="grade ' + gr[0] + '">' + gr[1] + "</span>" : "") + "</div>" + body + "</div>";
+    });
+    $("notes").innerHTML = out.reverse().join("");
+  }
+
+  function stats() {
+    var games = rec.games, played = games.length;
+    var wins = games.filter(function (x) { return x.t <= 6; });
+    var avg = wins.length ? wins.reduce(function (s, x) { return s + x.t; }, 0) / wins.length : 0;
+    var extras = [];
+    games.forEach(function (x) { (Array.isArray(x.ex) ? x.ex : []).forEach(function (v) { if (typeof v === "number") extras.push(v); }); });
+    var ex = extras.length ? extras.reduce(function (a, b) { return a + b; }, 0) / extras.length : 0;
+    // Only positive values get a sign; a value that rounds to zero shows as 0.0, not -0.0.
+    var exText = !extras.length ? "–" : Math.abs(ex) < 0.05 ? "0.0" : (ex > 0 ? "+" : "") + ex.toFixed(1);
+    var tail = played ? 100 * games.filter(function (x) { return x.t >= 5; }).length / played : 0;
+    $("sgrid").innerHTML = [
+      [played, "games finished"],
+      [wins.length ? avg.toFixed(2) : "–", "average guesses (wins)"],
+      [played ? Math.round(100 * wins.length / played) + "%" : "–", "win rate"],
+      [played ? tail.toFixed(0) + "%" : "–", "took 5, 6 or lost"],
+      [exText, "avg extra words left vs. best legal (guesses 2+)"],
+      [rec.abandoned, "left unfinished"]
+    ].map(function (x) { return '<div class="s"><b>' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
+    var counts = [1, 2, 3, 4, 5, 6, 7].map(function (k) { return games.filter(function (x) { return x.t === k; }).length; });
+    var most = Math.max.apply(null, [1].concat(counts));
+    var last = played ? games[played - 1].t : 0;
+    $("dist").innerHTML = counts.map(function (v, i) {
+      return '<div class="dr"><span>' + (i < 6 ? i + 1 : "Lost") + '</span><div class="bar' + (last === i + 1 ? " you" : "") +
+        '"><i style="width:' + (v ? Math.max(3, 100 * v / most) : 0) + '%"></i></div><span class="num">' + v + "</span></div>";
+    }).join("");
+  }
+
+  /* ---- Input ------------------------------------------------------------------------------- */
+
+  function key(k) {
+    if (game.over) return;
+    if (k === "Enter") return submit(game.cur, false);
+    if (k === "Backspace") { game.cur = game.cur.slice(0, -1); return draw(); }
+    if (/^[a-zA-Z]$/.test(k) && game.cur.length < 5) { game.cur += k.toLowerCase(); draw(); }
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t.tagName === "INPUT" && t.type === "text") return; // typing a practice answer
+    // Enter or Space on a focused link, button or summary keeps its usual meaning, for keyboard
+    // users who tabbed there. Mouse clicks drop focus (below), so they never leave you here.
+    if ((e.key === "Enter" || e.key === " ") && /^(A|BUTTON|SUMMARY)$/.test(t.tagName)) return;
+    if (e.key === "Enter" || e.key === "Backspace" || /^[a-zA-Z]$/.test(e.key)) {
+      e.preventDefault();
+      key(e.key);
+    }
+  });
+  // A mouse or touch click leaves focus on the button or summary it hit, and the next Enter would
+  // press it again instead of submitting the guess. Keyboard-made clicks (detail 0) keep focus.
+  document.addEventListener("click", function (e) {
+    if (e.detail > 0) {
+      var el = e.target.closest("button, summary");
+      if (el) el.blur();
+    }
+  });
+  $("kb").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-k]");
+    if (b) key(b.dataset.k);
+  });
+  $("newBtn").addEventListener("click", function () { newGame(); });
+  $("liveCoach").addEventListener("change", renderNotes);
+  $("pickForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("pickIn").value.trim().toLowerCase();
+    if (!ANSWER_SET.has(v)) { flash("That word isn’t on the 2022 answer list this page uses"); return; }
+    $("pickIn").value = "";
+    $("pickIn").blur();
+    newGame(v);
+  });
+  $("resetBtn").addEventListener("click", function () {
+    var total = rec.games.length + rec.abandoned;
+    if (!total || confirm("Delete all " + total + " recorded games? This can’t be undone.")) {
+      resets++;
+      updateRec(function (r) { r.games = []; r.abandoned = 0; });
+    }
+  });
+
+  $("ver").textContent = S.SOLVER_VERSION;
+  stats();
+  newGame();
+})();
+</script>
+</body>
+</html>
