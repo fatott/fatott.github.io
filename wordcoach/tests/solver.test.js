@@ -234,7 +234,10 @@ test("4c. gradeGuess and probeTipApplies thresholds", () => {
 // ---- 5. Version pin ----------------------------------------------------------------------------
 
 test("5. SOLVER_VERSION is pinned to this solver.js", () => {
-  const sha = crypto.createHash("sha256").update(fs.readFileSync(path.join(__dirname, "..", "solver.js"))).digest("hex");
+  // Hash the LF form: with core.autocrlf=true a Windows checkout writes CRLF, which would change the
+  // bytes but not the code (same normalization as brk/tests/engine.test.js).
+  const text = fs.readFileSync(path.join(__dirname, "..", "solver.js"), "utf8").replace(/\r\n/g, "\n");
+  const sha = crypto.createHash("sha256").update(text, "utf8").digest("hex");
   assert.ok(S.SOLVER_VERSION in SOLVER_PINS, `no pin for version ${S.SOLVER_VERSION}`);
   assert.strictEqual(SOLVER_PINS[S.SOLVER_VERSION], sha, "solver.js changed without a SOLVER_VERSION bump: bump the version in solver.js and add a pin for it here");
 });
